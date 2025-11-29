@@ -3,7 +3,7 @@ from telethon.sync import TelegramClient
 from apscheduler.schedulers.background import BackgroundScheduler
 import asyncio
 import ccxt
-import yfinance as yf  # Library untuk saham
+import yfinance as yf
 import datetime
 import pandas as pd
 import pandas_ta as ta
@@ -20,34 +20,56 @@ API_HASH = 'cc08a1b88e8c2bbcecc8c426cc7026fa'
 SESSION_NAME = 'session_admin'
 GROUP_LINK = 'https://t.me/+_U-f4K-VQrhiNTk1'
 
-# --- 2. KONFIGURASI ASET (BTC & BBCA) ---
-# Di sini kita daftarkan semua aset yang mau ditradingkan
+# --- 2. KONFIGURASI ASET ---
 ASSETS_CONFIG = {
     'BTC/USDT': {
         'type': 'crypto',
         'symbol': 'BTC/USDT',
         'timeframe': '1h',
-        'model_file': 'best_model_btc_wide.pkl', # Model Crypto Wide Mode
-        'atr_period': 48,  # Sesuai training crypto terakhir
+        'model_file': 'best_model_btc_wide.pkl',
+        'atr_period': 48,
         'risk_default': {'multiplier': 1.5, 'reward_ratio': 2.0}
     },
     'BBCA.JK': {
         'type': 'stock',
-        'symbol': 'BBCA.JK', # Kode Yahoo Finance
+        'symbol': 'BBCA.JK',
         'timeframe': '1d',
-        'model_file': 'best_model_saham_bbca.pkl', # Model Saham
-        'atr_period': 48,  # Sesuai training saham terakhir
+        'model_file': 'best_model_saham_bbca.pkl',
+        'atr_period': 48, # Sesuaikan dengan training terakhir
         'risk_default': {'multiplier': 1.0, 'reward_ratio': 2.0}
-    }
+    },
+    'BBNI.JK': {
+        'type': 'stock',
+        'symbol': 'BBNI.JK',
+        'timeframe': '1d',
+        'model_file': 'best_model_saham_bbni.pkl',
+        'atr_period': 48,
+        'risk_default': {'multiplier': 1.0, 'reward_ratio': 1.5}
+    },
+    'BBRI.JK': {
+        'type': 'stock',
+        'symbol': 'BBRI.JK', # Fix typo simbol (sebelumnya BBNI)
+        'timeframe': '1d',
+        'model_file': 'best_model_saham_bbri.pkl',
+        'atr_period': 48,
+        'risk_default': {'multiplier': 1.0, 'reward_ratio': 1.5}
+    },
+    'BMRI.JK': {
+        'type': 'stock',
+        'symbol': 'BMRI.JK',
+        'timeframe': '1d',
+        'model_file': 'best_model_saham_bmri.pkl',
+        'atr_period': 48,
+        'risk_default': {'multiplier': 1.5, 'reward_ratio': 1.5}
+    },
 }
 
 # Inisialisasi Exchange Crypto
 EXCHANGE_CRYPTO = ccxt.binance({'enableRateLimit': True})
 
-# --- 3. GLOBAL STATE (PENYIMPANAN MEMORY) ---
-# Struktur: {'BTC/USDT': {data...}, 'BBCA.JK': {data...}}
+# --- 3. GLOBAL STATE ---
 market_state = {} 
-loaded_models = {} # Tempat simpan model AI
+loaded_models = {}
 
 # Inisialisasi State Awal
 for symbol in ASSETS_CONFIG:
@@ -59,7 +81,7 @@ for symbol in ASSETS_CONFIG:
         'in_position': False,
         'tp': 0,
         'sl': 0,
-        'threshold': 55.0, # Default
+        'threshold': 55.0,
         'risk_config': ASSETS_CONFIG[symbol]['risk_default']
     }
 
@@ -80,10 +102,9 @@ def load_all_models():
                         'threshold': data_pack['threshold'] * 100,
                         'risk_config': data_pack.get('risk_config', config['risk_default'])
                     }
-                    # Update state awal dengan config dari model
                     market_state[symbol]['threshold'] = loaded_models[symbol]['threshold']
                     market_state[symbol]['risk_config'] = loaded_models[symbol]['risk_config']
-                    print(f"✅ {symbol}: Model Loaded (Thres: {market_state[symbol]['threshold']}%)")
+                    print(f"✅ {symbol}: Model Loaded (Thres: {market_state[symbol]['threshold']:.2f}%)")
                 else:
                     print(f"⚠️ {symbol}: Format model lama.")
             except Exception as e:
@@ -93,7 +114,7 @@ def load_all_models():
 
 load_all_models()
 
-# --- 5. TEMPLATE HTML (MULTI-CARD DASHBOARD) ---
+# --- 5. TEMPLATE HTML ---
 HTML_TEMPLATE = """
 <!DOCTYPE html>
 <html>
@@ -103,23 +124,22 @@ HTML_TEMPLATE = """
     <style>
         .prob-high { color: #198754; font-weight: bold; font-size: 1.8rem; }
         .prob-low { color: #dc3545; font-weight: bold; font-size: 1.8rem; }
-        .price-tag { font-family: monospace; font-weight: bold; color: #0d6efd; font-size: 2rem; }
+        .price-tag { font-family: monospace; font-weight: bold; color: #0d6efd; font-size: 1.5rem; }
         .log-box { font-family: 'Courier New', monospace; font-size: 0.9em; }
         .progress-bar-refresh {
             height: 4px; background-color: #0d6efd; width: 0%;
             transition: width 1s linear; position: fixed; top: 0; left: 0; z-index: 9999;
         }
-        .asset-card { transition: transform 0.2s; }
-        .asset-card:hover { transform: translateY(-5px); }
+        .asset-card { transition: transform 0.2s; font-size: 0.9rem; }
+        .asset-card:hover { transform: translateY(-3px); }
     </style>
 </head>
 <body class="bg-light container-fluid p-4">
     <div id="refresh-bar" class="progress-bar-refresh"></div>
 
-    <div class="row mb-4">
+    <div class="row mb-3">
         <div class="col-12 text-center">
-            <h2>🤖 AI Multi-Asset Commander</h2>
-            <span class="badge bg-dark">Crypto & Stocks Enabled</span>
+            <h3>🤖 AI Multi-Asset Commander</h3>
             <span class="badge bg-success">Status: ACTIVE</span>
         </div>
     </div>
@@ -130,7 +150,7 @@ HTML_TEMPLATE = """
         <div class="row justify-content-center">
             <div class="col-md-6">
             {% for category, message in messages %}
-              <div class="alert alert-{{ category }}">{{ message }}</div>
+              <div class="alert alert-{{ category }} py-2">{{ message }}</div>
             {% endfor %}
             </div>
         </div>
@@ -140,45 +160,40 @@ HTML_TEMPLATE = """
     <!-- ASSET CARDS LOOP -->
     <div class="row justify-content-center">
         {% for symbol, data in state.items() %}
-        <div class="col-md-5 mb-4">
+        <div class="col-md-4 col-lg-3 mb-3">
             <div class="card shadow-sm asset-card border-{{ 'warning' if data.in_position else 'primary' }}">
-                <div class="card-header {{ 'bg-warning text-dark' if data.in_position else 'bg-primary text-white' }} d-flex justify-content-between align-items-center">
-                    <h5 class="m-0 fw-bold">{{ symbol }}</h5>
-                    <span class="badge bg-light text-dark">{{ configs[symbol]['timeframe'] }} | ATR {{ configs[symbol]['atr_period'] }}</span>
+                <div class="card-header {{ 'bg-warning text-dark' if data.in_position else 'bg-primary text-white' }} d-flex justify-content-between align-items-center py-2">
+                    <strong class="m-0">{{ symbol }}</strong>
+                    <span class="badge bg-light text-dark" style="font-size: 0.7rem;">{{ configs[symbol]['timeframe'] }}</span>
                 </div>
-                <div class="card-body text-center">
-                    <h6 class="text-muted">CURRENT PRICE</h6>
-                    <div class="price-tag mb-2">
+                <div class="card-body text-center py-3">
+                    <div class="price-tag mb-1">
                         {% if configs[symbol]['type'] == 'crypto' %}${% else %}Rp {% endif %}
                         {{ "{:,.2f}".format(data.price) }}
                     </div>
-                    <div class="small text-muted mb-3">Data: {{ data.candle_time }}</div>
+                    <div class="small text-muted mb-2">{{ data.candle_time }}</div>
 
                     {% if data.in_position %}
-                        <div class="alert alert-light border-warning">
-                            <strong>🛡️ HOLDING POSITION</strong><br>
-                            TP: {{ "{:,.2f}".format(data.tp) }} | SL: {{ "{:,.2f}".format(data.sl) }}
+                        <div class="alert alert-light border-warning p-1 mb-0">
+                            <strong>🛡️ HOLDING</strong><br>
+                            TP: {{ "{:,.0f}".format(data.tp) }} | SL: {{ "{:,.0f}".format(data.sl) }}
                         </div>
                     {% else %}
-                        <div class="row">
+                        <div class="row g-0">
                             <div class="col border-end">
-                                <small class="text-muted d-block">AI Confidence</small>
+                                <small class="text-muted d-block">Conf</small>
                                 <span class="{{ 'prob-high' if data.prob >= data.threshold else 'prob-low' }}">
-                                    {{ data.prob }}%
+                                    {{ "{:.2f}".format(data.prob) }}%
                                 </span>
-                                <div class="small text-muted">Thres: {{ data.threshold }}%</div>
                             </div>
                             <div class="col">
-                                <small class="text-muted d-block">Action</small>
-                                <span class="h3 {{ 'text-success' if 'BUY' in data.signal else 'text-secondary' }}">
+                                <small class="text-muted d-block">Signal</small>
+                                <span class="{{ 'text-success fw-bold' if 'BUY' in data.signal else 'text-secondary' }}">
                                     {{ data.signal }}
                                 </span>
                             </div>
                         </div>
                     {% endif %}
-                </div>
-                <div class="card-footer text-muted small text-center">
-                    Strategy: SL {{ data.risk_config.multiplier }}x ATR | RR 1:{{ data.risk_config.reward_ratio }}
                 </div>
             </div>
         </div>
@@ -187,31 +202,31 @@ HTML_TEMPLATE = """
 
     <!-- LOGS & CONTROL -->
     <div class="row justify-content-center">
-        <div class="col-md-10">
-            <div class="card mb-4">
-                <div class="card-header bg-secondary text-white">📜 Live Activity Log</div>
-                <div class="card-body bg-dark text-white log-box" style="height: 200px; overflow-y: scroll;">
+        <div class="col-md-8">
+            <div class="card mb-3">
+                <div class="card-header bg-secondary text-white py-1">📜 Activity Log</div>
+                <div class="card-body bg-dark text-white log-box p-2" style="height: 150px; overflow-y: scroll;">
                     {% for log in logs %}
                         <div class="border-bottom border-secondary py-1">> {{ log }}</div>
                     {% endfor %}
                 </div>
             </div>
 
-            <div class="card p-3 shadow-sm">
+            <div class="card p-2 shadow-sm">
                 <div class="d-flex gap-2">
                     <form action="/check-now" method="POST">
-                        <button type="submit" class="btn btn-warning fw-bold">⚡ Force Check All</button>
+                        <button type="submit" class="btn btn-warning btn-sm fw-bold">⚡ Check All</button>
                     </form>
                     <form action="/send-message" method="POST" class="d-flex gap-2 flex-grow-1">
-                        <input type="text" name="message" class="form-control" placeholder="Broadcast manual ke Telegram..." required>
-                        <button type="submit" class="btn btn-success">Kirim</button>
+                        <input type="text" name="message" class="form-control form-control-sm" placeholder="Broadcast manual..." required>
+                        <button type="submit" class="btn btn-success btn-sm">Kirim</button>
                     </form>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="text-center mt-3 text-muted small">
+    <div class="text-center mt-2 text-muted small">
         Auto-refresh in <span id="countdown">30</span>s
     </div>
 
@@ -237,10 +252,10 @@ HTML_TEMPLATE = """
 </html>
 """
 
-# --- 6. DATA FETCHING ENGINE ---
+# --- 6. DATA FETCHING ---
 def fetch_data(symbol, config):
     try:
-        # A. FETCH DATA CRYPTO (BINANCE)
+        # A. CRYPTO
         if config['type'] == 'crypto':
             limit = 300 
             bars = EXCHANGE_CRYPTO.fetch_ohlcv(symbol, timeframe=config['timeframe'], limit=limit)
@@ -248,70 +263,61 @@ def fetch_data(symbol, config):
             df['time_readable'] = pd.to_datetime(df['time'], unit='ms')
             return df
         
-        # B. FETCH DATA SAHAM (YFINANCE)
+        # B. STOCKS
         elif config['type'] == 'stock':
-            # yfinance butuh periode, misal '2y' untuk daily
             ticker = yf.Ticker(symbol)
             df = ticker.history(period="2y", interval="1d")
             
             if df.empty: return None
             
-            # Normalisasi kolom (Yfinance pakai huruf besar, kita butuh kecil)
             df.columns = df.columns.str.lower()
-            
-            # Yfinance indexnya sudah datetime, kita buat kolom time_readable
             df['time_readable'] = df.index
-            
-            # Pastikan kolom volume ada dan tidak 0
             df['volume'] = df['volume'].replace(0, 1)
-            
             return df
 
     except Exception as e:
         log_activity(f"Error fetching {symbol}: {e}")
         return None
 
-# --- 7. AI ENGINE (GENERIC) ---
+# --- 7. AI ENGINE ---
 def analyze_market(symbol):
     config = ASSETS_CONFIG[symbol]
     state = market_state[symbol]
     
-    # Cek apakah model tersedia
     if symbol not in loaded_models:
         state['signal'] = "NO MODEL"
         return
 
     model_data = loaded_models[symbol]
     
-    # 1. Ambil Data
+    # 1. Fetch Data
     df = fetch_data(symbol, config)
     if df is None or len(df) < 100:
-        state['signal'] = "DATA ERROR"
+        state['signal'] = "DATA ERR"
         return
 
-    # 2. Update Harga Terakhir (Untuk Dashboard)
+    # 2. Update Dashboard Info
     current_price = df['close'].iloc[-1]
     state['price'] = current_price
     state['candle_time'] = df['time_readable'].iloc[-1].strftime('%Y-%m-%d %H:%M')
 
-    # 3. Logic Posisi (TP/SL Monitor)
+    # 3. Monitor Posisi
     if state['in_position']:
         state['signal'] = "HOLDING 🛡️"
         
-        # Cek TP/SL
         if current_price >= state['tp']:
-            msg = f"✅ **TP HIT: {symbol}**\nPrice: {current_price}\nProfit Secured! 💰"
+            msg = f"✅ **TP HIT: {symbol}**\nPrice: {current_price:,.2f}\nProfit Secured! 💰"
             run_telethon_task(task_send_message, msg)
             log_activity(f"✅ {symbol} TP Hit!")
             state['in_position'] = False
         elif current_price <= state['sl']:
-            msg = f"❌ **SL HIT: {symbol}**\nPrice: {current_price}\nCut Loss. ⚠️"
+            msg = f"❌ **SL HIT: {symbol}**\nPrice: {current_price:,.2f}\nCut Loss. ⚠️"
             run_telethon_task(task_send_message, msg)
             log_activity(f"❌ {symbol} SL Hit!")
             state['in_position'] = False
-        return # Keluar jika sedang holding
+        return
 
-    # 4. Feature Engineering (Harus SAMA dengan training masing-masing)
+    # 4. Feature Engineering
     try:
         df['RSI'] = df.ta.rsi(length=14)
         macd = df.ta.macd(fast=12, slow=26, signal=9)
@@ -320,36 +326,32 @@ def analyze_market(symbol):
         df['MACD_Hist'] = macd['MACDh_12_26_9']
         df['SMA_50'] = df.ta.sma(length=50)
         
-        # ATR Period dinamis sesuai config (Crypto=48, Stock=14)
+        # ATR Period Sesuai Config
         df['ATR'] = df.ta.atr(length=config['atr_period']) 
 
         df['dist_sma50'] = (df['close'] - df['SMA_50']) / df['SMA_50']
         df['volatility'] = df['ATR'] / df['close']
         df['vol_change'] = df['volume'].pct_change()
 
-        # Data Cleaning
+        # Clean Data
         df.replace([np.inf, -np.inf], np.nan, inplace=True)
         df.ffill(inplace=True) # Fix deprecation warning
         df.fillna(0, inplace=True)
 
-        # Seleksi Fitur (Sesuai model)
+        # Predict
         features = model_data['features']
-        input_data = df[features].iloc[[-1]] # Candle terakhir
-
-        # Prediksi AI
+        input_data = df[features].iloc[[-1]]
+        
         prob_win = model_data['model'].predict_proba(input_data)[0][1]
-        prob_percent = round(prob_win * 100, 2)
+        prob_percent = prob_win * 100
         
-        # Update State
         state['prob'] = prob_percent
-        
-        log_activity(f"Scan {symbol}: {prob_percent}% (Thres: {state['threshold']}%)")
+        log_activity(f"Scan {symbol}: {prob_percent:.2f}% (Thres: {state['threshold']:.2f}%)")
 
-        # 5. Logic Entry
+        # 5. Signal Logic
         if prob_percent >= state['threshold']:
             state['signal'] = "BUY SIGNAL 🚀"
             
-            # Hitung Risk
             atr = df['ATR'].iloc[-1]
             risk_cfg = state['risk_config']
             
@@ -357,12 +359,12 @@ def analyze_market(symbol):
             sl_price = current_price - sl_dist
             tp_price = current_price + (sl_dist * risk_cfg['reward_ratio'])
             
-            # Formatting pesan beda untuk Crypto ($) dan Saham (Rp)
             currency = "$" if config['type'] == 'crypto' else "Rp"
             
+            # FORMAT PESAN TELEGRAM (2 DIGIT DECIMAL FIX)
             msg = (
-                f"🚀 **AI SIGNAL: {symbol}**\n"
-                f"Conf: **{prob_percent}%**\n"
+                f"🚀 **SIGNAL: {symbol}**\n"
+                f"Confidence: **{prob_percent:.2f}%**\n"
                 f"📈 Buy: {currency} {current_price:,.2f}\n"
                 f"🎯 TP: {currency} {tp_price:,.2f}\n"
                 f"🛡️ SL: {currency} {sl_price:,.2f}\n"
@@ -371,7 +373,6 @@ def analyze_market(symbol):
             run_telethon_task(task_send_message, msg)
             log_activity(f"🚀 {symbol} Entry Signal!")
             
-            # Set Posisi
             state['in_position'] = True
             state['tp'] = tp_price
             state['sl'] = sl_price
@@ -382,14 +383,12 @@ def analyze_market(symbol):
         log_activity(f"Error Analysis {symbol}: {e}")
         state['signal'] = "ERR"
 
-# --- 8. SCHEDULER & TELETHON UTILS ---
+# --- 8. SYSTEM UTILS ---
 def automated_job_all():
-    # Loop semua aset yang terdaftar
     for symbol in ASSETS_CONFIG:
         analyze_market(symbol)
 
 scheduler = BackgroundScheduler()
-# Interval agak lama (30s) karena fetch yfinance kadang lambat
 scheduler.add_job(func=automated_job_all, trigger="interval", seconds=30)
 scheduler.start()
 
@@ -414,7 +413,7 @@ def log_activity(msg):
     bot_logs.insert(0, f"[{timestamp}] {msg}")
     if len(bot_logs) > 50: bot_logs.pop()
 
-# --- 9. FLASK ROUTES ---
+# --- 9. ROUTES ---
 @app.route('/')
 def home():
     return render_template_string(HTML_TEMPLATE, 
